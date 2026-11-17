@@ -351,20 +351,19 @@ function renderWordCloud() {
         fit={x,y,w:bw,h:bh,left:x+(bw-tw)/2,top:y+(bh-th)/2};break;
       }
     }
-    if(fit){placed.push(fit);rendered.push(`<button class="cloud-word" data-word="${esc(w.word)}" title="${esc(w.word)} · ${wordYear&&!wordMonth&&i<10?`Excel年度关键词第 ${i+1} 位 · `:''}原文出现约 ${fmt(w.count)} 次 · 涉及 ${fmt(w.newsIds?.length||0)} 篇新闻" style="left:${fit.left.toFixed(1)}px;top:${fit.top.toFixed(1)}px;font-size:${size.toFixed(1)}px;color:${colors[i%colors.length]};--word-rotation:${rotation}deg">${esc(w.word)}</button>`);}
+    if(fit){placed.push(fit);rendered.push(`<button class="cloud-word" data-word="${esc(w.word)}" title="${esc(w.word)} · ${wordYear&&!wordMonth&&i<10?`年度关键词第 ${i+1} 位 · `:''}原文出现约 ${fmt(w.count)} 次 · 涉及 ${fmt(w.newsIds?.length||0)} 篇新闻" style="left:${fit.left.toFixed(1)}px;top:${fit.top.toFixed(1)}px;font-size:${size.toFixed(1)}px;color:${colors[i%colors.length]};--word-rotation:${rotation}deg">${esc(w.word)}</button>`);}
   }
   container.innerHTML = rendered.join('') || '<div class="empty-state">当前时段暂无可统计的关键词</div>';
   container.onclick=e=>{const b=e.target.closest('[data-word]');if(!b)return;const w=b.dataset.word,entry=words.find(x=>x.word===w),ids=new Set(entry?.newsIds||[]);
     const list=db.news.filter(n=>ids.has(n.id)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
     const eventCount=new Set(list.map(n=>n.eventId||n.id)).size;
-    openDrawer('时段关键词',`${periodName(wordYear,wordMonth)} · ${w}`,`<p class="detail-lead">按新闻原文中的关键词匹配关联事件。月度仅包含已核实发布日期的报道。</p><div class="stat-row"><span class="stat-pill"><strong>${fmt(entry?.count)}</strong>原文词次</span><span class="stat-pill"><strong>${fmt(list.length)}</strong>篇关联报道</span><span class="stat-pill"><strong>${fmt(eventCount)}</strong>个去重事件</span></div><h3>关联协同事件</h3>${wordEventList(list)}`);
+    openDrawer('时段关键词',`${periodName(wordYear,wordMonth)} · ${w}`,`<p class="detail-lead">按新闻原文中的关键词匹配关联事件。月度仅包含核定事件月份的报道。</p><div class="stat-row"><span class="stat-pill"><strong>${fmt(entry?.count)}</strong>原文词次</span><span class="stat-pill"><strong>${fmt(list.length)}</strong>篇关联报道</span><span class="stat-pill"><strong>${fmt(eventCount)}</strong>个去重事件</span></div><h3>关联协同事件</h3>${wordEventList(list)}`);
   };
 }
 function renderTicker() {
-  const regional = n => /京津冀|京津|京冀|津冀|北京.*天津|北京.*河北|天津.*河北|雄安.*北京|北京.*雄安|天津.*雄安/.test(n.title+' '+n.summary);
-  const latest = db.news.filter(n=>matchesPeriod(n,latestYear,latestMonth)&&n.month&&validUrl(n.url)&&regional(n)).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,20);
+  const latest = db.news.filter(n=>matchesPeriod(n,latestYear,latestMonth)&&validUrl(n.url)).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,20);
   const items = latest.map(n=>`<a class="ticker-item" target="_blank" rel="noopener noreferrer" href="${esc(validUrl(n.url))}"><span>${esc(n.date)} · ${esc(n.source || '原站')}</span>${esc(n.title)}</a>`).join('');
-  $('#newsTicker').innerHTML = items ? items + items : '<div class="empty-state">当前时段暂无有发布日期的报道</div>';
+  $('#newsTicker').innerHTML = items ? items + items : '<div class="empty-state">当前时段暂无报道</div>';
 }
 function renderStructure() {
   const data={};for(const n of db.news.filter(n=>matchesPeriod(n,structureYear,structureMonth))){const label=n[structureMode==='stage'?'stage':'type'];data[label]=(data[label]||0)+1;}
@@ -383,7 +382,7 @@ function renderStructure() {
 }
 function openCategory(category) {
   const list=db.news.filter(n=>matchesPeriod(n,structureYear,structureMonth)&&n[structureMode==='stage'?'stage':'type']===category);
-  openDrawer('协同结构',category,`<p class="detail-lead">当前范围：${periodName(structureYear,structureMonth)}。月度仅含已核实发布日期的报道。</p><div class="stat-row"><span class="stat-pill"><strong>${fmt(list.length)}</strong>篇新闻</span></div><h3>相关新闻</h3>${storyList(list,60)}`);
+  openDrawer('协同结构',category,`<p class="detail-lead">当前范围：${periodName(structureYear,structureMonth)}。月度仅含核定事件月份的报道。</p><div class="stat-row"><span class="stat-pill"><strong>${fmt(list.length)}</strong>篇新闻</span></div><h3>相关新闻</h3>${storyList(list,60)}`);
 }
 
 function mapEventIds(district) {
@@ -447,6 +446,7 @@ function renderMapExplorer() {
 }
 
 function actorKind(name) {
+  if(db.actorTypes?.[name])return db.actorTypes[name];
   if(/教育局|教委|教育厅|人民政府|管委会|政府/.test(name))return '政府部门';
   if(/有限公司|集团|企业|公司|股份/.test(name))return '企业';
   if(/研究院|研究所|科学院|科研院|智库/.test(name))return '科研机构';
@@ -464,19 +464,19 @@ function setupNetworkRegions(){
   $('#networkPairList').addEventListener('click',openRegionPairs);
 }
 let xionganActors=new Set();
-function actorInRegion(name,region){
-  const location=db.actorRegions[name]||'';
-  if(region==='雄安')return xionganActors.has(name);
+function actorInRegion(name,region,event){
+  const location=event?.actorRegions?.[name]||db.actorRegions[name]||'';
+  if(region==='雄安')return event?.actorRegions?.[name] ? event.xionganActors.includes(name) : xionganActors.has(name);
   if(region==='通州')return location==='北京市|通州区';
   return location.startsWith(({'北京':'北京市','天津':'天津市','河北':'河北省'}[region]||'\u0000')+'|');
 }
-function actorOnSide(name,region,opposite){
-  if(region==='北京'&&opposite==='通州')return actorInRegion(name,'北京')&&!actorInRegion(name,'通州');
-  if(region==='河北'&&opposite==='雄安')return actorInRegion(name,'河北')&&!actorInRegion(name,'雄安');
-  return actorInRegion(name,region);
+function actorOnSide(name,region,opposite,event){
+  if(region==='北京'&&opposite==='通州')return actorInRegion(name,'北京',event)&&!actorInRegion(name,'通州',event);
+  if(region==='河北'&&opposite==='雄安')return actorInRegion(name,'河北',event)&&!actorInRegion(name,'雄安',event);
+  return actorInRegion(name,region,event);
 }
 function sideActors(event,region,opposite){
-  return [...new Set(event.actors)].filter(name=>actorOnSide(name,region,opposite));
+  return [...new Set(event.actors)].filter(name=>actorOnSide(name,region,opposite,event));
 }
 function baseNetworkEvents(){
   const left=$('#networkRegionA').value,right=$('#networkRegionB').value;
@@ -487,7 +487,7 @@ function baseNetworkEvents(){
       const a=sideActors(e,left,right),b=sideActors(e,right,left);
       return left===right?a.length>=2:a.some(x=>b.some(y=>x!==y));
     }
-    return e.actors.some(a=>actorInRegion(a,left||right));
+    return e.actors.some(a=>actorInRegion(a,left||right,e));
   });
 }
 function networkEvents(){
@@ -567,7 +567,7 @@ function renderFullNetwork(events) {
   const left=$('#networkRegionA').value,right=$('#networkRegionB').value,paired=!!(left&&right);
   const actorCounts=new Map(),edgeCounts=new Map();
   for(const event of events){
-    const actors=[...new Set(event.actors)].filter(name=>name&&(!paired||actorOnSide(name,left,right)||actorOnSide(name,right,left)));
+    const actors=[...new Set(event.actors)].filter(name=>name&&(!paired||actorOnSide(name,left,right,event)||actorOnSide(name,right,left,event)));
     for(const name of actors)actorCounts.set(name,(actorCounts.get(name)||0)+1);
     for(let i=0;i<actors.length;i++)for(let j=i+1;j<actors.length;j++){
       const key=[actors[i],actors[j]].sort().join('|');edgeCounts.set(key,(edgeCounts.get(key)||0)+1);
@@ -627,7 +627,7 @@ function renderNetwork() {
   const actorCounts=new Map(), partners=new Map();
   const searchAnchors=networkSearchQuery?resolveSearch(networkSearchQuery,baseNetworkEvents()).anchors:[];
   const left=$('#networkRegionA').value,right=$('#networkRegionB').value,paired=!!(left&&right);
-  for(const e of events){const actors=[...new Set(e.actors)].filter(a=>a.length>=3&&a.length<=35&&(!paired||actorOnSide(a,left,right)||actorOnSide(a,right,left)));for(const a of actors){actorCounts.set(a,(actorCounts.get(a)||0)+1);if(!partners.has(a))partners.set(a,new Map());for(const b of actors)if(a!==b)partners.get(a).set(b,(partners.get(a).get(b)||0)+1);}}
+  for(const e of events){const actors=[...new Set(e.actors)].filter(a=>a.length>=3&&a.length<=35&&(!paired||actorOnSide(a,left,right,e)||actorOnSide(a,right,left,e)));for(const a of actors){actorCounts.set(a,(actorCounts.get(a)||0)+1);if(!partners.has(a))partners.set(a,new Map());for(const b of actors)if(a!==b)partners.get(a).set(b,(partners.get(a).get(b)||0)+1);}}
   const ranked=[...actorCounts].filter(([name])=>paired||/大学|学院|学校|中学|小学|幼儿园|研究院|研究所|教育局|教委|教育厅|政府|有限公司|公司|集团|协会|联盟|科学院/.test(name)).sort((a,b)=>b[1]-a[1]);
   const sample=(arr,n)=>arr.sort((a,b)=>actorHash(a[0])-actorHash(b[0])).slice(0,n).map(x=>x[0]);
   const high=ranked.slice(0,15).map(x=>x[0]);
@@ -665,7 +665,7 @@ function openActor(name) {
   const left=$('#networkRegionA').value,right=$('#networkRegionB').value;
   const fromLeft=left&&right&&actorOnSide(name,left,right);
   const other=left&&right?(fromLeft?right:left):null;
-  const counts=new Map();for(const e of events)for(const a of new Set(e.actors))if(a!==name&&(!other||actorOnSide(a,other,fromLeft?left:right)))counts.set(a,(counts.get(a)||0)+1);
+  const counts=new Map();for(const e of events)for(const a of new Set(e.actors))if(a!==name&&(!other||actorOnSide(a,other,fromLeft?left:right,e)))counts.set(a,(counts.get(a)||0)+1);
   const partnerButtons=[...counts].sort((a,b)=>b[1]-a[1]).slice(0,24).map(([a,c])=>`<button data-partner="${esc(a)}">${esc(a)} · ${c}</button>`).join('');
   const content=`<p class="detail-lead">节点大小按本视图中关联的去重事件数缩放。下方伙伴为同一事件报道中共同出现的主体，是否构成直接合作以原文为准。</p><div class="stat-row"><span class="stat-pill"><strong>${fmt(events.length)}</strong>个去重事件</span><span class="stat-pill"><strong>${fmt(counts.size)}</strong>个共同参与主体</span></div><h3>共同参与主体</h3><div class="partner-list">${partnerButtons||'<span class="empty-state">该年份暂无可展示的伙伴</span>'}</div><h3>合作相关新闻</h3>${storyList(newsFromEvents(events),70)}`;
   openDrawer('合作网络 · '+actorKind(name),name,content);
@@ -774,7 +774,7 @@ function openMetric(metric) {
 function openActivityMetric() {
   const years=annualSeries('activity').map(x=>x.year);
   const series=[{name:'纳入新闻',values:years.map(y=>db.newsCounts[y]||0)}];
-  openDrawer('年度详情 · 新闻篇数','教育协同活跃度',`<p class="detail-lead">按纳入新闻篇数统计，与 9 月 26 日计算表格的“当年新闻总数”一致。</p><div id="detailMain" class="detail-chart"></div><table class="detail-table"><thead><tr><th>年份</th><th>纳入新闻（篇）</th></tr></thead><tbody>${years.map(y=>`<tr><td>${y}</td><td>${db.newsCounts[y]||0}</td></tr>`).join('')}</tbody></table>`);
+  openDrawer('年度详情 · 新闻篇数','教育协同活跃度',`<p class="detail-lead">按纳入新闻篇数统计，采用本次复核后的确认主稿；同一事件的补充报道不重复计数。</p><div id="detailMain" class="detail-chart"></div><table class="detail-table"><thead><tr><th>年份</th><th>纳入新闻（篇）</th></tr></thead><tbody>${years.map(y=>`<tr><td>${y}</td><td>${db.newsCounts[y]||0}</td></tr>`).join('')}</tbody></table>`);
   drawDetailChart($('#detailMain'),years.map(String),series,' 篇');
 }
 function openDevelopmentMetric() {
@@ -796,7 +796,7 @@ function openSynergyMetric() {
 
 async function init() {
   try {
-    [db,mapData]=await Promise.all([fetch('./data.json?v=20261001a').then(r=>r.json()),fetch('./map.json').then(r=>r.json())]);
+    [db,mapData]=await Promise.all([fetch('./data.json?v=20261117a').then(r=>r.json()),fetch('./map.json').then(r=>r.json())]);
     db.eventById=Object.fromEntries(db.events.map(e=>[e.id,e]));
     structureChart=echarts.init($('#structureChart'));
     setupSelectors();renderWordCloud();renderTicker();renderStructure();renderMap();renderNetwork();setupTrends();updateMapScale();

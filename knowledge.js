@@ -158,7 +158,7 @@
     try {
       if (!data) {
         details.replaceChildren(el('p','正在读取知识图谱数据…'));
-        const response = await fetch('./knowledge-graph.json?v=20261009a');
+        const response = await fetch('./knowledge-graph.json?v=20261117a');
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         data = await response.json(); indexData();
       }
