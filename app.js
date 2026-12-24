@@ -796,7 +796,7 @@ function openSynergyMetric() {
 
 async function init() {
   try {
-    [db,mapData]=await Promise.all([fetch('./data.json?v=202612a').then(r=>r.json()),fetch('./map.json').then(r=>r.json())]);
+    [db,mapData]=await Promise.all([fetch('./data.json?v=20261224').then(r=>r.json()),fetch('./map.json').then(r=>r.json())]);
     db.eventById=Object.fromEntries(db.events.map(e=>[e.id,e]));
     structureChart=echarts.init($('#structureChart'));
     setupSelectors();renderWordCloud();renderTicker();renderStructure();renderMap();renderNetwork();setupTrends();updateMapScale();
