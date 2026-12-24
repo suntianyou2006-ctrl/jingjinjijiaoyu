@@ -148,6 +148,8 @@
       if (!partnersByOrg.has(id)) partnersByOrg.set(id,[]);
       partnersByOrg.get(id).push({id:other,count:row.shared_event_count});
     }
+    const stamp = /^(\d{4})-(0[1-9]|1[0-2])(?:-|$)/.exec(data.snapshot_date);
+    if (stamp) $('.snapshot-month').textContent = stamp[1] + '年' + Number(stamp[2]) + '月 ';
     rankedOrgs = [...data.organizations].sort((a,b) => (partnersByOrg.get(b.org_id)?.length || 0)-(partnersByOrg.get(a.org_id)?.length || 0));
     $('#knowledgeCounts').textContent = `${nice(data.organizations.length)} 个机构 · ${nice(data.events.length)} 个事件`;
   }

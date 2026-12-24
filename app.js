@@ -174,8 +174,30 @@ function setupSearch(){
   bind('map',renderMap,()=>db.events.filter(e=>matchesPeriod(e,mapYear,mapMonth)&&(mapType==='总体'||e.type===mapType)));
   bind('network',renderNetwork,baseNetworkEvents);
 }
+function setupUpdateStamp() {
+  // The snapshot date stays fixed while the user explores other periods.
+  const match = /^(\d{4})-(0[1-9]|1[0-2])(?:-|$)/.exec(db.meta?.dataThrough);
+  if (!match) return;
+  const stamp = `${match[1]}年${Number(match[2])}月`;
+  const small = matchMedia('(max-width: 900px)');
+  const draw = () => { $('.topline').textContent = (small.matches ? '更新时间：' : '资料库更新：') + stamp; };
+  draw();
+  small.addEventListener('change', draw);
+}
+
 function setupSelectors() {
-  const years = [...Array(13)].map((_,i) => 2026-i);
+  // Year-only reports count in annual views but cannot determine a month.
+  const available = new Set();
+  let latest = null;
+  for (const {year, month} of db.news) {
+    if (!Number.isInteger(year)) continue;
+    available.add(year);
+    if (!Number.isInteger(month) || month < 1 || month > 12) continue;
+    if (!latest || year > latest.year || (year === latest.year && month > latest.month)) {
+      latest = {year, month};
+    }
+  }
+  const years = [...available].sort((a,b) => b-a);
   const options = '<option value="">全期</option>' + years.map(y => `<option value="${y}">${y} 年</option>`).join('');
   const monthOptions='<option value="">全年</option>'+[...Array(12)].map((_,i)=>`<option value="${i+1}">${i+1} 月</option>`).join('');
   const renderers={word:renderWordCloud,latest:renderTicker,structure:renderStructure,map:renderMap,network:renderNetwork};
@@ -196,14 +218,18 @@ function setupSelectors() {
   }
   enhanceYearSelectors();
   const globalYear=$('#globalYear'),globalMonth=$('#globalMonth');
-  globalYear.innerHTML=options;globalMonth.innerHTML=monthOptions;globalMonth.disabled=true;
+  globalYear.innerHTML=options;globalMonth.innerHTML=monthOptions;
+  globalYear.value=latest?.year ?? years[0] ?? '';
+  globalMonth.value=latest?.month ?? '';
   const syncGlobal=()=>{
     if(!globalYear.value)globalMonth.value='';
     globalMonth.disabled=!globalYear.value;
     for(const key of Object.keys(renderers)){
       const year=$(`#${key}Year`),month=$(`#${key}Month`);
-      year.value=globalYear.value;year.dispatchEvent(new Event('change',{bubbles:true}));
-      month.value=globalMonth.value;month.dispatchEvent(new Event('change',{bubbles:true}));
+      year.value=globalYear.value;
+      month.value=globalMonth.value;
+      // The year listener applies both fields and updates the custom year button.
+      year.dispatchEvent(new Event('change',{bubbles:true}));
     }
   };
   globalYear.addEventListener('change',syncGlobal);
@@ -326,6 +352,7 @@ function setupSelectors() {
   $('#drawerClose').addEventListener('click',closeDrawer);$('#drawerBackdrop').addEventListener('click',closeDrawer);
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#drawer').classList.contains('open'))closeDrawer();else closeExplorer();}});
   $$('.help').forEach(b=>{b.title=b.dataset.tip;b.addEventListener('click',()=>openDrawer('统计口径','指标说明',`<p class="detail-lead">${esc(b.dataset.tip)}</p>`));});
+  syncGlobal();
 }
 
 function renderWordCloud() {
@@ -799,7 +826,7 @@ async function init() {
     [db,mapData]=await Promise.all([fetch('./data.json?v=20261224').then(r=>r.json()),fetch('./map.json').then(r=>r.json())]);
     db.eventById=Object.fromEntries(db.events.map(e=>[e.id,e]));
     structureChart=echarts.init($('#structureChart'));
-    setupSelectors();renderWordCloud();renderTicker();renderStructure();renderMap();renderNetwork();setupTrends();updateMapScale();
+    setupUpdateStamp();setupSelectors();setupTrends();updateMapScale();
     structureChart.on('click',p=>openCategory(p.name));
     let resizeTimer;window.addEventListener('resize',()=>{structureChart.resize();Object.values(trendCharts).forEach(c=>c.resize());updateMapScale();scheduleDragVisibility();clearTimeout(resizeTimer);resizeTimer=setTimeout(renderWordCloud,120);});
   } catch (err) {
