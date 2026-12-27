@@ -823,7 +823,7 @@ function openSynergyMetric() {
 
 async function init() {
   try {
-    [db,mapData]=await Promise.all([fetch('./data.json?v=20261225').then(r=>r.json()),fetch('./map.json').then(r=>r.json())]);
+    [db,mapData]=await Promise.all([fetch('./data.json?v=20261227').then(r=>r.json()),fetch('./map.json').then(r=>r.json())]);
     db.eventById=Object.fromEntries(db.events.map(e=>[e.id,e]));
     structureChart=echarts.init($('#structureChart'));
     setupUpdateStamp();setupSelectors();setupTrends();updateMapScale();
