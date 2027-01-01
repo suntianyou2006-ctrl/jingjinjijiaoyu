@@ -721,8 +721,8 @@ function updateTrend(metric,series,visible) {
   let delta=metric==='activity'?((row.value/prev.value-1)*100):row.value-prev.value;
   const unit=metric==='activity'?'%':' 分';
   const dec=1;
-  const el=$(`#${metric}Change`);el.textContent=metric==='activity'&&row.year===2026?'当年未完':visible<2?'—':`${delta>=0?'↑':'↓'} ${Math.abs(delta).toFixed(dec)}${unit}`;el.classList.toggle('negative',delta<0);
-  $(`#${metric}Year`).textContent=`${row.year} 年${row.year===2024&&metric==='synergy'?' · 含预测值':''}${row.year===2026&&metric==='activity'?' · 截至采集时':''}`;
+  const el=$(`#${metric}Change`);el.textContent=metric==='activity'&&row.year===Number(db.meta.dataThrough.slice(0,4))?'当年未完':visible<2?'—':`${delta>=0?'↑':'↓'} ${Math.abs(delta).toFixed(dec)}${unit}`;el.classList.toggle('negative',delta<0);
+  $(`#${metric}Year`).textContent=`${row.year} 年${row.year===2024&&metric==='synergy'?' · 含预测值':''}${row.year===Number(db.meta.dataThrough.slice(0,4))&&metric==='activity'?' · 截至采集时':''}`;
 }
 function setupTrends() {
   const metric='activity',series=annualSeries(metric);
@@ -823,7 +823,7 @@ function openSynergyMetric() {
 
 async function init() {
   try {
-    [db,mapData]=await Promise.all([fetch('./data.json?v=202612312300').then(r=>r.json()),fetch('./map.json').then(r=>r.json())]);
+    [db,mapData]=await Promise.all([fetch('./data.json?v=20270101').then(r=>r.json()),fetch('./map.json').then(r=>r.json())]);
     db.eventById=Object.fromEntries(db.events.map(e=>[e.id,e]));
     structureChart=echarts.init($('#structureChart'));
     setupUpdateStamp();setupSelectors();setupTrends();updateMapScale();
